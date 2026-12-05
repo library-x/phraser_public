@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PHRASER: loop cuts by system</title>
+<style>
+  :root { --bg:#fbfaf7; --fg:#1c1b19; --mut:#6b6860; --line:#dedbd3; --card:#ffffff; --ok:#1f6f4a; --warn:#9a5b00; --bad:#a3271f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#151614; --fg:#e9e7e1; --mut:#9c998f; --line:#31322e; --card:#1c1d1b; --ok:#6fcf9b; --warn:#e2b25a; --bad:#f08a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 Georgia, "Times New Roman", serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 1.7rem; line-height:1.2; margin: 0 0 6px; }
+  h2 { font-size: 1.1rem; margin: 0; }
+  .sub { color: var(--mut); margin: 0 0 22px; }
+  p { max-width: 70ch; }
+  .rule { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 18px 0; color: var(--mut); max-width: 72ch; }
+  section.ex { background: var(--card); border:1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 22px 0; }
+  .meta { color: var(--mut); font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; margin: 2px 0 10px; }
+  table { width:100%; border-collapse: collapse; font: 14px/1.35 ui-sans-serif, system-ui, sans-serif; }
+  th { text-align:left; font-weight:600; color:var(--mut); border-bottom:1px solid var(--line); padding: 6px 8px 6px 0; white-space:nowrap; }
+  td { padding: 7px 8px 7px 0; border-bottom:1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.sys { font-weight:600; white-space:nowrap; }
+  audio { width: 260px; height: 32px; display:block; }
+  .seams { display:flex; gap:6px; align-items:center; margin-top:5px; }
+  .seams button { font: 12px/1 ui-sans-serif, system-ui, sans-serif; color: var(--fg); background: transparent;
+    border:1px solid var(--line); border-radius: 999px; padding: 5px 10px; cursor: pointer; }
+  .seams button:hover { border-color: var(--mut); }
+  .seams button:focus-visible { outline: 2px solid var(--ok); outline-offset: 1px; }
+  .seams span { color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  .note { color: var(--mut); font-size: 12.5px; }
+  .scroll { overflow-x: auto; }
+  footer { color: var(--mut); font: 13px/1.5 ui-sans-serif, system-ui, sans-serif; margin-top: 30px; max-width: 76ch; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PHRASER: the same passage, cut by each system and looped</h1>
+  <p class="sub">Supplement to the author response for ICASSP 2027 paper 17233.</p>
+
+  <p>Each clip is one predicted segment used as a loop: the whole segment, played three times back to
+  back. A seam is the point where one pass ends and the next begins, so every clip has two.
+  <strong>The seam buttons start playback two bars before a seam.</strong> If the cut is on the grid
+  the beat carries through; if it is not, the beat stumbles there, and the stumble comes back on
+  every pass.</p>
+
+  <div class="rule">
+    How the examples were chosen, before anyone listened: the first test track per genre under a fixed
+    random seed, and in it the annotated section nearest the middle of the track that is 4 to 16 bars
+    long. For each system we take the predicted segment that overlaps that section most, unchanged.
+    The audio is the mastered mix of a Tuney test track. Every clip has the same 2 ms fade at the
+    seams, and all clips of a track share one gain. Nothing was selected or adjusted by ear.
+  </div>
+
+  <div id="list"></div>
+
+  <footer>
+    Errors are measured against the annotated section boundaries: start and end of the predicted
+    segment, and the resulting error in loop length (which is what makes a loop drift against a grid).
+    "Reference" is the cut at the annotated boundaries. SongFormer and Gemini 3.1 Pro receive the
+    mixture; PHRASER and All-In-One receive the same separated stems. SongFormer's predictions carry a
+    roughly constant early offset from its 120 ms output grid; the start error shows it.
+  </footer>
+</main>
+<script src="examples.js"></script>
+<script>
+(function () {
+  var NAMES = { reference: "Reference", phraser: "PHRASER", allinone: "All-In-One", songformer: "SongFormer", gemini: "Gemini 3.1 Pro" };
+  function fmt(ms) {
+    var a = Math.abs(ms), s = ms > 0 ? "+" : (ms < 0 ? "−" : "");
+    if (a >= 1000) return s + (a / 1000).toFixed(2) + " s";
+    return s + (a < 10 ? a.toFixed(1) : a.toFixed(0)) + " ms";
+  }
+  function cls(ms) { var a = Math.abs(ms); return a <= 10 ? "ok" : (a <= 70 ? "warn" : "bad"); }
+  function el(tag, attrs, text) {
+    var e = document.createElement(tag);
+    for (var k in attrs || {}) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function jump(a, t) {
+    function go() { a.currentTime = Math.max(0, t); a.play(); }
+    if (a.readyState >= 1) go();
+    else { a.addEventListener("loadedmetadata", go, { once: true }); a.preload = "auto"; a.load(); }
+  }
+  var by = {};
+  (window.EXAMPLES || []).forEach(function (r) { (by[r.example] = by[r.example] || []).push(r); });
+  var list = document.getElementById("list");
+  Object.keys(by).sort(function (a, b) { return a - b; }).forEach(function (k) {
+    var rows = by[k], r0 = rows[0];
+    var sec = el("section", { "class": "ex" });
+    sec.appendChild(el("h2", null, "Example " + k + ": " + r0.genre.replace("_", " ")));
+    sec.appendChild(el("div", { "class": "meta" },
+      r0.bpm + " bpm · annotated section of " + r0.bars + " bars (" + (r0.ref_end - r0.ref_start).toFixed(1) + " s) · track …" + r0.track.slice(-8)));
+    var wrap = el("div", { "class": "scroll" }), t = el("table"), hr = el("tr");
+    ["System", "Looped 3×", "Start error", "End error", "Loop-length error", ""].forEach(function (h) { hr.appendChild(el("th", null, h)); });
+    t.appendChild(hr);
+    rows.forEach(function (r) {
+      var tr = el("tr");
+      tr.appendChild(el("td", { "class": "sys" }, NAMES[r.system] || r.system));
+      var ta = el("td");
+      if (r.file) {
+        var au = el("audio", { controls: "", preload: "none", src: "audio/" + r.file + ".mp3" });
+        ta.appendChild(au);
+        var sb = el("div", { "class": "seams" });
+        var lead = Math.min(2 * r.bar_s, r.loop_s / 2);
+        for (var i = 1; i < r.repeats; i++) (function (i) {
+          var b = el("button", { type: "button", "aria-label": (NAMES[r.system] || r.system) + ": play from two bars before seam " + i }, "▶ seam " + i);
+          b.addEventListener("click", function () { jump(au, i * r.loop_s - lead); });
+          sb.appendChild(b);
+        })(i);
+        sb.appendChild(el("span", null, "loop " + r.loop_s.toFixed(2) + " s"));
+        ta.appendChild(sb);
+      }
+      else ta.textContent = "no segment";
+      tr.appendChild(ta);
+      if (r.system === "reference") {
+        tr.appendChild(el("td", { "class": "num note", colspan: "3" }, "cut at the annotated boundaries"));
+        tr.appendChild(el("td"));
+      } else {
+        tr.appendChild(el("td", { "class": "num " + cls(r.start_err_ms) }, fmt(r.start_err_ms)));
+        tr.appendChild(el("td", { "class": "num " + cls(r.end_err_ms) }, fmt(r.end_err_ms)));
+        tr.appendChild(el("td", { "class": "num " + cls(r.length_err_ms) }, fmt(r.length_err_ms)));
+        var note = "";
+        var secMs = 1000 * (r.ref_end - r.ref_start);
+        if (r.iou < 0.9) note = Math.abs(r.length_err_ms) < 0.2 * secMs
+          ? "right length, but shifted against the section"
+          : (r.length_err_ms > 0
+            ? "misses a boundary of this section, so the segment is longer"
+            : "puts a boundary inside this section, so the segment is shorter");
+        tr.appendChild(el("td", { "class": "note" }, note));
+      }
+      t.appendChild(tr);
+    });
+    wrap.appendChild(t); sec.appendChild(wrap); list.appendChild(sec);
+  });
+  document.addEventListener("play", function (e) {
+    Array.prototype.forEach.call(document.querySelectorAll("audio"), function (a) { if (a !== e.target) a.pause(); });
+  }, true);
+})();
+</script>
+</body>
+</html>

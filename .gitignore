@@ -24,3 +24,6 @@ data/
 checkpoints/
 runs/
 tensorboard/
+
+# audio of the loop-examples page (GitHub Pages)
+!docs/audio/*.mp3

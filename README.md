@@ -22,6 +22,12 @@ The full 9k-track Tuney corpus and the model trained on it are proprietary and n
 released. Tuney-Small reproduces the matched-training comparison (the Tuney-Small rows
 of Tables 1 and 2 in the paper).
 
+## Loop examples
+
+[Listen to the cuts](https://library-x.github.io/phraser_public/): the same passage of eight
+test tracks, cut by PHRASER, All-In-One, SongFormer and Gemini 3.1 Pro and played as a loop,
+with each cut's timing error against the annotation. The page source is in [docs/](docs/).
+
 ## Install
 
     uv venv --python 3.12
