@@ -17,7 +17,7 @@
   .sub { color: var(--mut); margin: 0 0 22px; }
   p { max-width: 70ch; }
   .rule { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 18px 0; color: var(--mut); max-width: 72ch; }
-  section.ex { background: var(--card); border:1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 22px 0; }
+  section.ex, section.sum { background: var(--card); border:1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 22px 0; }
   .meta { color: var(--mut); font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; margin: 2px 0 10px; }
   table { width:100%; border-collapse: collapse; font: 14px/1.35 ui-sans-serif, system-ui, sans-serif; }
   th { text-align:left; font-weight:600; color:var(--mut); border-bottom:1px solid var(--line); padding: 6px 8px 6px 0; white-space:nowrap; }
@@ -25,13 +25,21 @@
   tr:last-child td { border-bottom: 0; }
   td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
   td.sys { font-weight:600; white-space:nowrap; }
+  section.sum table { width:auto; margin-top: 8px; }
+  section.sum th, section.sum td { padding-right: 28px; }
   audio { width: 260px; height: 32px; display:block; }
   .seams { display:flex; gap:6px; align-items:center; margin-top:5px; }
   .seams button { font: 12px/1 ui-sans-serif, system-ui, sans-serif; color: var(--fg); background: transparent;
     border:1px solid var(--line); border-radius: 999px; padding: 5px 10px; cursor: pointer; }
   .seams button:hover { border-color: var(--mut); }
-  .seams button:focus-visible { outline: 2px solid var(--ok); outline-offset: 1px; }
+  .seams button:focus-visible, .bar input:focus-visible { outline: 2px solid var(--ok); outline-offset: 1px; }
   .seams span { color: var(--mut); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .bar { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line);
+    margin: 0 -20px; padding: 10px 20px; font: 14px/1.3 ui-sans-serif, system-ui, sans-serif;
+    display:flex; gap: 10px 14px; align-items:center; flex-wrap: wrap; }
+  .bar label { font-weight: 600; display:flex; gap:8px; align-items:center; cursor:pointer; }
+  .bar input { width: 18px; height: 18px; accent-color: var(--ok); }
+  .bar span { color: var(--mut); }
   .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
   .note { color: var(--mut); font-size: 12.5px; }
   .scroll { overflow-x: auto; }
@@ -41,36 +49,54 @@
 <body>
 <main>
   <h1>PHRASER: the same passage, cut by each system and looped</h1>
-  <p class="sub">Supplement to the author response for ICASSP 2027 paper 17233.</p>
+  <p class="sub">Supplement to the author response for ICASSP 2027 paper 17233. <span id="count"></span></p>
 
   <p>Each clip is one predicted segment used as a loop: the whole segment, played three times back to
   back. A seam is the point where one pass ends and the next begins, so every clip has two.
-  <strong>The seam buttons start playback two bars before a seam.</strong> If the cut is on the grid
-  the beat carries through; if it is not, the beat stumbles there, and the stumble comes back on
-  every pass.</p>
+  <strong>The seam buttons start playback two bars before a seam.</strong></p>
+
+  <p>With the metronome on, a click runs at the track's tempo from the first sample of the clip and
+  never restarts, like the grid of a session the loop is dropped into. If the cut starts on the
+  downbeat and has the right length, the music and the click stay together through all three passes.
+  If it starts early or late they are apart from the first beat, and if the length is off they move
+  further apart on every pass. Switch the metronome off to hear the loop alone.</p>
 
   <div class="rule">
-    How the examples were chosen, before anyone listened: the first test track per genre under a fixed
-    random seed, and in it the annotated section nearest the middle of the track that is 4 to 16 bars
-    long. For each system we take the predicted segment that overlaps that section most, unchanged.
-    The audio is the mastered mix of a Tuney test track. Every clip has the same 2 ms fade at the
-    seams, and all clips of a track share one gain. Nothing was selected or adjusted by ear.
+    How the examples were chosen, before anyone listened: one test track for every genre that has
+    test tracks, the first eligible one under a fixed random seed, and in it the annotated section
+    nearest the middle of the track that is 4 to 16 bars long. For each system we take the predicted
+    segment that overlaps that section most, unchanged. The audio is the mastered mix of a Tuney test
+    track. Every clip has the same 2 ms fade at the seams, and all clips of a track share one gain.
+    Nothing was selected or adjusted by ear, and PHRASER's misses are included.
   </div>
+
+  <div class="bar">
+    <label><input type="checkbox" id="click" checked> Metronome click</label>
+    <span>applies to every clip on the page</span>
+  </div>
+
+  <section class="sum">
+    <h2 id="sumtitle">Across the examples</h2>
+    <div class="scroll"><table id="sum"></table></div>
+  </section>
 
   <div id="list"></div>
 
   <footer>
     Errors are measured against the annotated section boundaries: start and end of the predicted
-    segment, and the resulting error in loop length (which is what makes a loop drift against a grid).
-    "Reference" is the cut at the annotated boundaries. SongFormer and Gemini 3.1 Pro receive the
-    mixture; PHRASER and All-In-One receive the same separated stems. SongFormer's predictions carry a
-    roughly constant early offset from its 120 ms output grid; the start error shows it.
+    segment, and the resulting error in loop length. "Reference" is the cut at the annotated
+    boundaries. SongFormer and Gemini 3.1 Pro receive the mixture; PHRASER and All-In-One receive the
+    same separated stems. SongFormer's predictions carry a roughly constant early offset from its
+    120 ms output grid; the start error shows it. Clips with the metronome are mono; the others are
+    stereo.
   </footer>
 </main>
 <script src="examples.js"></script>
 <script>
 (function () {
   var NAMES = { reference: "Reference", phraser: "PHRASER", allinone: "All-In-One", songformer: "SongFormer", gemini: "Gemini 3.1 Pro" };
+  var ORDER = ["phraser", "allinone", "songformer", "gemini"];
+  var box = document.getElementById("click");
   function fmt(ms) {
     var a = Math.abs(ms), s = ms > 0 ? "+" : (ms < 0 ? "−" : "");
     if (a >= 1000) return s + (a / 1000).toFixed(2) + " s";
@@ -83,18 +109,42 @@
     if (text != null) e.textContent = text;
     return e;
   }
+  function src(file) { return "audio/" + file + (box.checked ? "_click" : "") + ".mp3"; }
   function jump(a, t) {
     function go() { a.currentTime = Math.max(0, t); a.play(); }
     if (a.readyState >= 1) go();
     else { a.addEventListener("loadedmetadata", go, { once: true }); a.preload = "auto"; a.load(); }
   }
+  var rowsAll = window.EXAMPLES || [];
   var by = {};
-  (window.EXAMPLES || []).forEach(function (r) { (by[r.example] = by[r.example] || []).push(r); });
+  rowsAll.forEach(function (r) { (by[r.example] = by[r.example] || []).push(r); });
+  var keys = Object.keys(by).sort(function (a, b) { return a - b; });
+  document.getElementById("count").textContent = keys.length + " test tracks, one per genre.";
+  document.getElementById("sumtitle").textContent = "Across the " + keys.length + " examples";
+
+  // summary, computed from the same numbers shown below
+  var st = document.getElementById("sum"), hr0 = el("tr");
+  ["System", "Both ends within 10 ms", "Loop length within 10 ms", "Median loop-length error"].forEach(function (h) { hr0.appendChild(el("th", null, h)); });
+  st.appendChild(hr0);
+  ORDER.forEach(function (sys) {
+    var v = rowsAll.filter(function (r) { return r.system === sys; });
+    var both = v.filter(function (r) { return Math.abs(r.start_err_ms) <= 10 && Math.abs(r.end_err_ms) <= 10; }).length;
+    var len = v.filter(function (r) { return Math.abs(r.length_err_ms) <= 10; }).length;
+    var e = v.map(function (r) { return Math.abs(r.length_err_ms); }).sort(function (a, b) { return a - b; });
+    var med = e.length % 2 ? e[(e.length - 1) / 2] : (e[e.length / 2 - 1] + e[e.length / 2]) / 2;
+    var tr = el("tr");
+    tr.appendChild(el("td", { "class": "sys" }, NAMES[sys]));
+    tr.appendChild(el("td", { "class": "num" }, both + " of " + v.length));
+    tr.appendChild(el("td", { "class": "num" }, len + " of " + v.length));
+    tr.appendChild(el("td", { "class": "num" }, fmt(med).replace("+", "")));
+    st.appendChild(tr);
+  });
+
   var list = document.getElementById("list");
-  Object.keys(by).sort(function (a, b) { return a - b; }).forEach(function (k) {
+  keys.forEach(function (k) {
     var rows = by[k], r0 = rows[0];
     var sec = el("section", { "class": "ex" });
-    sec.appendChild(el("h2", null, "Example " + k + ": " + r0.genre.replace("_", " ")));
+    sec.appendChild(el("h2", null, "Example " + k + ": " + r0.genre.replace(/_/g, " ")));
     sec.appendChild(el("div", { "class": "meta" },
       r0.bpm + " bpm · annotated section of " + r0.bars + " bars (" + (r0.ref_end - r0.ref_start).toFixed(1) + " s) · track …" + r0.track.slice(-8)));
     var wrap = el("div", { "class": "scroll" }), t = el("table"), hr = el("tr");
@@ -105,7 +155,7 @@
       tr.appendChild(el("td", { "class": "sys" }, NAMES[r.system] || r.system));
       var ta = el("td");
       if (r.file) {
-        var au = el("audio", { controls: "", preload: "none", src: "audio/" + r.file + ".mp3" });
+        var au = el("audio", { controls: "", preload: "none", src: src(r.file), "data-file": r.file });
         ta.appendChild(au);
         var sb = el("div", { "class": "seams" });
         var lead = Math.min(2 * r.bar_s, r.loop_s / 2);
@@ -139,9 +189,24 @@
     });
     wrap.appendChild(t); sec.appendChild(wrap); list.appendChild(sec);
   });
+
+  // one clip at a time
   document.addEventListener("play", function (e) {
     Array.prototype.forEach.call(document.querySelectorAll("audio"), function (a) { if (a !== e.target) a.pause(); });
   }, true);
+
+  // metronome switch: swap every clip, keep the position of the one in use
+  box.addEventListener("change", function () {
+    Array.prototype.forEach.call(document.querySelectorAll("audio[data-file]"), function (a) {
+      var t = a.currentTime, playing = !a.paused;
+      a.pause();
+      a.src = src(a.getAttribute("data-file"));
+      if (t > 0) {
+        a.addEventListener("loadedmetadata", function () { a.currentTime = t; if (playing) a.play(); }, { once: true });
+        a.preload = "auto"; a.load();
+      }
+    });
+  });
 })();
 </script>
 </body>

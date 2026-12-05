@@ -24,9 +24,10 @@ of Tables 1 and 2 in the paper).
 
 ## Loop examples
 
-[Listen to the cuts](https://library-x.github.io/phraser_public/): the same passage of eight
-test tracks, cut by PHRASER, All-In-One, SongFormer and Gemini 3.1 Pro and played as a loop,
-with each cut's timing error against the annotation. The page source is in [docs/](docs/).
+[Listen to the cuts](https://library-x.github.io/phraser_public/): the same passage of 23
+test tracks, one per genre, cut by PHRASER, All-In-One, SongFormer and Gemini 3.1 Pro and played
+as a loop against a metronome, with each cut's timing error against the annotation. The page
+source is in [docs/](docs/).
 
 ## Install
 
